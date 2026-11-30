@@ -1,0 +1,2 @@
+ALTER TABLE "Experience" ADD COLUMN "price" DOUBLE PRECISION;
+ALTER TABLE "Reservation" ADD COLUMN "stripeSessionId" VARCHAR(200);

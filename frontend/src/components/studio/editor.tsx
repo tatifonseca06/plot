@@ -128,6 +128,8 @@ function ExperienceForm({ experience }: { experience?: Experience }) {
         "coverTheme",
       ].map((key) => [key, data.get(key)]),
     );
+    const rawPrice = Number(data.get("price"));
+    body.price = rawPrice > 0 ? rawPrice : null;
     if (!experience) {
       body.firstOccurrence = {
         startsAt: new Date(String(data.get("startsAt"))).toISOString(),
@@ -297,6 +299,21 @@ function ExperienceForm({ experience }: { experience?: Experience }) {
                     <small>
                       {preview.description?.length ?? 0}/500 caracteres ·
                       Cuéntalo como se lo contarías a un amigo.
+                    </small>
+                  </label>
+                  <label>
+                    Precio por cupo (USD)
+                    <input
+                      name="price"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      max="9999.99"
+                      defaultValue={experience?.price ?? ""}
+                      placeholder="0.00"
+                    />
+                    <small>
+                      Deja en blanco o escribe 0 para experiencia gratuita.
                     </small>
                   </label>
                   <div className={s.field}>

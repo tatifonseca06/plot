@@ -52,6 +52,7 @@ model Experience {
   included String @default("") @db.VarChar(1000)
   requirements String @default("") @db.VarChar(1000)
   coverTheme String @default("LAVENDER") @db.VarChar(20)
+  price Float?
   ownerId String @db.Uuid
   owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
@@ -128,6 +129,7 @@ model Reservation {
   occurrence Occurrence @relation(fields: [occurrenceId], references: [id], onDelete: Restrict)
   status ReservationStatus @default(CONFIRMED)
   attended Boolean @default(false)
+  stripeSessionId String? @db.VarChar(200)
   createdAt DateTime @default(now())
   review Review?
   completions MissionCompletion[]

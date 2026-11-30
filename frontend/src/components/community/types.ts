@@ -43,6 +43,7 @@ export type Experience = {
   coverTheme: string;
   status: string;
   moderationNote: string | null;
+  price: number | null;
   ownerId: string;
   owner?: { fullName: string };
   subcategory?: { name: string };

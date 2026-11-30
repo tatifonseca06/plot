@@ -35,6 +35,7 @@ export const experienceSchema = z
     included: z.string().trim().max(1000).optional(),
     requirements: z.string().trim().max(1000).optional(),
     coverTheme: z.enum(["LAVENDER", "SAGE", "PEACH", "NIGHT"]).optional(),
+    price: z.coerce.number().min(0).max(99999).optional().nullable().transform((v: number | null | undefined) => (!v ? null : v)),
   })
   .strict();
 export const idSchema = z.string().uuid("Identificador no válido.");

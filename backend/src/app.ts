@@ -10,6 +10,7 @@ import { authRouter } from "./routes/auth.routes.js";
 import { experienceRouter } from "./routes/experience.routes.js";
 import { communityRouter } from "./routes/community.routes.js";
 import { adminRouter } from "./routes/admin.routes.js";
+import { checkoutRouter } from "./routes/checkout.routes.js";
 
 import { requireAuth } from "./middleware/auth.js";
 import { list as listCategories } from "./controllers/category.controller.js";
@@ -45,6 +46,7 @@ app.use("/api/experiences", experienceRouter);
 app.use("/api/admin", adminRouter);
 app.get("/api/categories", requireAuth, listCategories);
 app.use("/api", communityRouter);
+app.use("/api/checkout", checkoutRouter);
 
 app.use((_request, response) => {
   response

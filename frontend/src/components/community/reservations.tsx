@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { api, errorMessage } from "@/lib/api";
 import {
   Shell,
   Feedback,
@@ -10,8 +12,25 @@ import {
   styles,
 } from "./shared";
 import { date, labels, type Reservation } from "./types";
-export default function Reservations() {
+
+export default function Reservations({ sessionId }: { sessionId?: string }) {
   const result = useResource<{ items: Reservation[] }>("/reservations");
+  const [paymentNotice, setPaymentNotice] = useState("");
+  const verified = useRef(false);
+
+  useEffect(() => {
+    if (!sessionId || verified.current) return;
+    verified.current = true;
+    api<{ reservationId: string }>("/checkout/verify", {
+      method: "POST",
+      body: JSON.stringify({ sessionId }),
+    })
+      .then(() => {
+        setPaymentNotice("¡Pago completado! Tu reserva está confirmada.");
+        result.refresh();
+      })
+      .catch((e) => setPaymentNotice(errorMessage(e)));
+  }, [sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
   const points =
     result.data?.items.reduce(
       (sum, r) =>
@@ -25,6 +44,18 @@ export default function Reservations() {
     <Shell title="Tus próximos recuerdos." eyebrow="Mis reservas">
       <p>Gestiona tus cupos, completa misiones y comparte lo que viviste.</p>
       <span className={styles.badge}>{points} puntos de misiones</span>
+      {paymentNotice && (
+        <p
+          role="status"
+          className={
+            paymentNotice.startsWith("¡")
+              ? styles.success
+              : styles.error
+          }
+        >
+          {paymentNotice}
+        </p>
+      )}
       <Feedback {...result} />
       {result.data?.items.length === 0 && (
         <p className={styles.empty}>

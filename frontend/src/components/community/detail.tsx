@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, ApiError, errorMessage, type User } from "@/lib/api";
+
 import {
   Shell,
   Feedback,
@@ -122,6 +123,14 @@ export default function Detail({ id }: { id: string }) {
             {!e.group && (
               <>
                 <h2>Elige tu fecha</h2>
+                {e.price && e.price > 0 ? (
+                  <p className={styles.meta}>
+                    <strong>${e.price.toFixed(2)} por persona</strong> · Pago
+                    seguro con Stripe.
+                  </p>
+                ) : (
+                  <p className={styles.meta}>Entrada libre · sin costo.</p>
+                )}
                 <p className={styles.meta}>
                   Las fechas se muestran en tu zona horaria. Cada reserva ocupa
                   un cupo.
@@ -151,14 +160,27 @@ export default function Detail({ id }: { id: string }) {
                       <ActionButton
                         disabled={(o._count?.reservations ?? 0) >= o.capacity}
                         onAction={async () => {
-                          await send(`/occurrences/${o.id}/reservations`);
-                          setNotice(
-                            "Tu reserva está confirmada. Puedes verla en Mis reservas.",
-                          );
-                          result.refresh();
+                          if (e.price && e.price > 0) {
+                            const { url } = await api<{ url: string }>(
+                              "/checkout/session",
+                              {
+                                method: "POST",
+                                body: JSON.stringify({ occurrenceId: o.id }),
+                              },
+                            );
+                            window.location.href = url;
+                          } else {
+                            await send(`/occurrences/${o.id}/reservations`);
+                            setNotice(
+                              "Tu reserva está confirmada. Puedes verla en Mis reservas.",
+                            );
+                            result.refresh();
+                          }
                         }}
                       >
-                        Reservar mi cupo
+                        {e.price && e.price > 0
+                          ? `Pagar $${e.price.toFixed(2)} y reservar`
+                          : "Reservar mi cupo"}
                       </ActionButton>
                     )}
                     {user && (
