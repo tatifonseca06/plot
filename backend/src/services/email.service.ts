@@ -1,3 +1,4 @@
+import { createSmtpTransport } from "./smtp.js";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../db.js";
@@ -85,6 +86,7 @@ export async function queueConfirmationEmail(
 }
 
 type DeliveryOptions = {
+  smtpTransport?: Pick<ReturnType<typeof createSmtpTransport>, "sendMail">;
   apiKey?: string;
   sender?: string;
   transport?: typeof fetch;
@@ -94,9 +96,13 @@ export async function deliverPendingEmails(
   userId?: string,
   options: DeliveryOptions = {},
 ) {
+  if (config.NODE_ENV === "test" && !options.transport && !options.smtpTransport)
+    return { configured: false, accepted: 0, pending: true };
   const apiKey = options.apiKey ?? config.RESEND_API_KEY;
-  const sender = options.sender ?? config.EMAIL_FROM;
-  if (!apiKey || !sender)
+  const smtp = options.smtpTransport ?? (!options.transport && !options.apiKey && config.SMTP_USER && config.SMTP_PASS
+    ? createSmtpTransport() : null);
+  const sender = options.sender ?? (smtp ? config.SMTP_USER : config.EMAIL_FROM);
+  if ((!smtp && !apiKey) || !sender)
     return { configured: false, accepted: 0, pending: true };
   const transport = options.transport ?? fetch;
   const now = options.now ?? new Date();
@@ -128,6 +134,13 @@ export async function deliverPendingEmails(
     });
     if (!claim.count) continue;
     const owned = { id: job.id, leaseToken: token };
+    // SMTP cannot deduplicate an ambiguous delivery or a worker crash.
+    if (smtp && job.status === "SENDING") {
+      await prisma.emailNotification.updateMany({ where: owned, data: {
+        status: "FAILED", lastError: "SMTP_DELIVERY_UNCERTAIN", leaseUntil: null,
+      } });
+      continue;
+    }
     // Resend deduplicates for 24h. Never automatically retry an uncertain send
     // beyond that window; manual review is safer than sending a duplicate.
     if (
@@ -175,31 +188,43 @@ export async function deliverPendingEmails(
       continue;
     }
     try {
-      const response = await transport("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-          "Idempotency-Key": `plot/${job.id}`,
-        },
-        body: JSON.stringify({
-          from: job.sender ?? `Plot <${sender}>`,
-          to: [job.recipient],
-          subject: job.subject,
-          html: job.html,
-          text: job.text,
-        }),
-        signal: AbortSignal.timeout(6000),
-      });
-      if (!response.ok) throw new Error(`PROVIDER_HTTP_${response.status}`);
-      const payload = (await response.json()) as { id?: string };
-      if (!payload.id || typeof payload.id !== "string")
-        throw new Error("INVALID_PROVIDER_RESPONSE");
+      let providerId: string;
+      if (smtp) {
+        const result = await smtp.sendMail({
+          from: job.sender ?? `Plot <${sender}>`, to: job.recipient,
+          subject: job.subject, html: job.html, text: job.text,
+          messageId: `<plot-${job.id}@${sender.split("@")[1]}>`,
+        });
+        if (!result.accepted.length) throw new Error("SMTP_REJECTED");
+        providerId = result.messageId;
+      } else {
+        const response = await transport("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+            "Idempotency-Key": `plot/${job.id}`,
+          },
+          body: JSON.stringify({
+            from: job.sender ?? `Plot <${sender}>`,
+            to: [job.recipient],
+            subject: job.subject,
+            html: job.html,
+            text: job.text,
+          }),
+          signal: AbortSignal.timeout(6000),
+        });
+        if (!response.ok) throw new Error(`PROVIDER_HTTP_${response.status}`);
+        const payload = (await response.json()) as { id?: string };
+        if (!payload.id || typeof payload.id !== "string")
+          throw new Error("INVALID_PROVIDER_RESPONSE");
+        providerId = payload.id;
+      }
       await prisma.emailNotification.updateMany({
         where: owned,
         data: {
           status: "SENT",
-          providerId: payload.id,
+          providerId,
           sentAt: now,
           lastError: null,
           leaseUntil: null,
@@ -216,8 +241,8 @@ export async function deliverPendingEmails(
       await prisma.emailNotification.updateMany({
         where: owned,
         data: {
-          status: job.attempts >= 4 ? "FAILED" : "PENDING",
-          lastError: code,
+          status: smtp || job.attempts >= 4 ? "FAILED" : "PENDING",
+          lastError: smtp ? "SMTP_DELIVERY_FAILED_OR_UNCERTAIN" : code,
           nextAttemptAt: new Date(
             now.getTime() + Math.min(3600000, 60000 * 2 ** job.attempts),
           ),

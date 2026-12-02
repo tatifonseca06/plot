@@ -20,6 +20,8 @@ if (new URL(process.env.DATABASE_URL!).pathname !== "/plot_test")
   throw new Error("Solo plot_test");
 config.RESEND_API_KEY = undefined;
 config.EMAIL_FROM = undefined;
+config.SMTP_USER = undefined;
+config.SMTP_PASS = undefined;
 
 test("Correos de eventos: transacciones, reintentos y duplicados", async (t) => {
   const ids: string[] = [];
@@ -259,6 +261,36 @@ test("Correos de eventos: transacciones, reintentos y duplicados", async (t) => 
         );
       },
     );
+    await t.test("SMTP envía una vez y no repite una entrega incierta", async () => {
+      let calls = 0;
+      const smtpTransport = { sendMail: async () => {
+        calls++;
+        return { accepted: ["test@plot.test"], rejected: [], messageId: "smtp-test", envelope: { from: "", to: [] }, response: "250 OK", pending: [] };
+      } };
+      const smtpOptions = { sender: "plot@example.test", smtpTransport };
+      await prisma.emailNotification.updateMany({ where: { userId: other.id }, data: {
+        status: "PENDING", firstAttemptAt: null, attempts: 0, nextAttemptAt: new Date(0),
+      } });
+      const delivered = await deliverPendingEmails(other.id, smtpOptions);
+      assert.equal(delivered.accepted, 1);
+      await deliverPendingEmails(other.id, smtpOptions);
+      assert.equal(calls, 1);
+      await prisma.emailNotification.updateMany({ where: { userId: other.id }, data: {
+        status: "PENDING", nextAttemptAt: new Date(0),
+      } });
+      await deliverPendingEmails(other.id, { ...smtpOptions, smtpTransport: {
+        sendMail: async () => { calls++; throw new Error("socket interrupted"); },
+      } });
+      await deliverPendingEmails(other.id, smtpOptions);
+      assert.equal(calls, 2);
+      assert.equal((await prisma.emailNotification.findFirstOrThrow({ where: { userId: other.id } })).status, "FAILED");
+      await prisma.emailNotification.updateMany({ where: { userId: other.id }, data: {
+        status: "SENDING", leaseUntil: new Date(0),
+      } });
+      await deliverPendingEmails(other.id, smtpOptions);
+      assert.equal(calls, 2);
+      assert.equal((await prisma.emailNotification.findFirstOrThrow({ where: { userId: other.id } })).lastError, "SMTP_DELIVERY_UNCERTAIN");
+    });
     await t.test("Plantilla con datos por decidir y textos escapados", () => {
       const result = eventEmail({
         kind: "PLAN_JOINED",

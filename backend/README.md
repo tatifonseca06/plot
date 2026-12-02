@@ -45,7 +45,7 @@ EMAIL_TIME_ZONE=America/Guayaquil
 
 El ejemplo no es una clave ni un remitente operativo. Resend requiere verificar el dominio para enviar a destinatarios arbitrarios; su dirección de pruebas solo permite envíos restringidos. Nunca guardar credenciales reales en Git. Tras cambiar variables en Vercel, volver a desplegar.
 
-La tabla `EmailNotification` guarda el mensaje junto a la inscripción/reserva en la misma transacción. Un fallo de correo no revierte la inscripción. Sin configuración, los mensajes quedan `PENDING`; no se simula un envío exitoso. `SENT` significa aceptado por Resend, no garantiza entrega a la bandeja de entrada.
+La tabla `EmailNotification` guarda el mensaje junto a la inscripción/reserva en la misma transacción. Un fallo de correo no revierte la inscripción. Sin configuración, los mensajes quedan `PENDING`; no se simula un envío exitoso. `SENT` significa aceptado por el servidor de correo, no garantiza entrega a la bandeja de entrada.
 
 Cada inscripción y cada nueva confirmación tienen una clave única. Repetir la petición o un doble clic no genera otro mensaje. Si se cancela y vuelve a confirmar, se genera una confirmación nueva. Antes de enviar se omiten confirmaciones canceladas, antiguas o de encuentros que ya comenzaron. No se generan correos retroactivos para todas las reservas existentes.
 
@@ -62,3 +62,11 @@ También existe `POST /api/admin/notifications/retry`, protegido por sesión ADM
 Documentación del proveedor: [Enviar correo](https://resend.com/docs/api-reference/emails/send-email) y [claves de idempotencia](https://resend.com/docs/dashboard/emails/idempotency-keys).
 
 Prisma CLI usa `DATABASE_URL_UNPOOLED` cuando está disponible (Neon/Vercel) para conservar la sesión y los bloqueos de migración. La API sigue usando `DATABASE_URL` con pooling. En local, Prisma usa `DATABASE_URL` como alternativa.
+
+### Gmail sin dominio propio
+
+Configura `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER` con el Gmail remitente y `SMTP_PASS` con una contraseña de aplicación (verificación en dos pasos requerida). SMTP tiene prioridad sobre Resend y usa el propio `SMTP_USER` como remitente. Guarda las variables también en Vercel y vuelve a desplegar. No publiques la contraseña en Git.
+
+La conexión usa TLS, verificación de certificado y tiempos de espera limitados. Gmail tiene cuotas y restricciones antispam; aceptación SMTP no garantiza entrega en bandeja de entrada. Los errores SMTP quedan `FAILED` para revisión: no se reintenta automáticamente una entrega incierta, ya que SMTP no ofrece la idempotencia de Resend. Tampoco se repite una entrega cuyo proceso murió con una concesión de envío vencida. El Message-ID estable ayuda a rastrear el correo, pero no garantiza deduplicación del proveedor. Las pruebas no pueden usar credenciales reales: se requiere transporte simulado cuando `NODE_ENV=test`.
+
+Las 50 pruebas incluyen aceptación SMTP, petición repetida, error incierto y recuperación de un proceso interrumpido sin reenviar.
