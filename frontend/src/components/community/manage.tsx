@@ -51,7 +51,7 @@ function ManageContent({ id }: { id: string }) {
       ),
     ).values(),
   ];
-  const editable = actor.id === e.ownerId;
+  const editable = actor.id === e.ownerId || actor.role === "ADMIN";
   const editableMissions = e.status !== "ARCHIVED";
   const nextDate = upcoming[0];
   const moderated =

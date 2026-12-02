@@ -33,6 +33,15 @@ export default function WorkspaceFrame({
     { href: "/catalogo", label: "Explorar planes", icon: "compass" },
     { href: "/salas", label: "Tengo una invitación", icon: "users" },
     { href: "/reservas", label: "Me apunté", icon: "ticket" },
+    ...(user
+      ? [
+          {
+            href: "/cuenta",
+            label: "Mi cuenta y permisos",
+            icon: "users" as const,
+          },
+        ]
+      : []),
   ];
   return (
     <div className={s.studio}>
@@ -80,6 +89,10 @@ export default function WorkspaceFrame({
                 <Icon name="grid" />
                 Administración
               </Link>
+              <Link href="/admin/usuarios">
+                <Icon name="users" />
+                Usuarios y roles
+              </Link>
               <Link href="/moderacion">
                 <Icon name="check" />
                 Moderación
@@ -115,7 +128,11 @@ export default function WorkspaceFrame({
               <div>
                 <strong>{user.fullName}</strong>
                 <small>
-                  {user.role === "ADMIN" ? "Administrador" : "Mi cuenta"}
+                  {user.role === "ADMIN"
+                    ? "Administrador"
+                    : user.role === "ORGANIZER"
+                      ? "Organizador"
+                      : "Participante"}
                 </small>
               </div>
               <button

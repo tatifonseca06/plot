@@ -1,3 +1,5 @@
+import { assertPriceChange } from "../services/roles.service.js";
+import { atomic } from "../services/transaction.js";
 import { removeEvent } from "../services/event-removal.service.js";
 import { validateSubcategory } from "./category.controller.js";
 import type { RequestHandler } from "express";
@@ -68,7 +70,16 @@ export const update: RequestHandler = async (request, response) => {
       "El propietario debe ser una persona registrada.",
     );
 
-  const experience = await prisma.$transaction(async (tx) => {
+  const experience = await atomic(async (tx) => {
+    const current = await tx.experience.findUniqueOrThrow({
+      where: { id, deletedAt: null },
+    });
+    await assertPriceChange(
+      tx,
+      id,
+      current.price,
+      data.price === undefined ? current.price : data.price,
+    );
     const item = await tx.experience.update({
       where: { id, deletedAt: null },
       data,

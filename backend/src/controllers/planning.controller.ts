@@ -70,6 +70,31 @@ export const submit: RequestHandler = async (req, res) => {
         "SUBCATEGORY_REQUIRED",
         "Edita la experiencia y selecciona una subcategoría.",
       );
+    if ((item.price ?? 0) > 0) {
+      const group = await tx.room.findUnique({
+        where: { experienceId: id },
+        include: { selectedProposal: { include: { occurrence: true } } },
+      });
+      const selected = group?.selectedProposal?.occurrence;
+      const hasDate = group
+        ? group.closed &&
+          selected &&
+          selected.status === "SCHEDULED" &&
+          selected.startsAt > new Date()
+        : await tx.occurrence.count({
+            where: {
+              experienceId: id,
+              status: "SCHEDULED",
+              startsAt: { gt: new Date() },
+            },
+          });
+      if (!hasDate)
+        throw new HttpError(
+          409,
+          "DATE_REQUIRED",
+          "Define fecha, lugar y cupos antes de publicar un plan de pago.",
+        );
+    }
     return tx.experience.update({
       where: { id },
       data: { status: "PUBLISHED", moderationNote: null },

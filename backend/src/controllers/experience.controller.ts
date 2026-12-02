@@ -1,3 +1,8 @@
+import {
+  assertPricePermission,
+  assertPriceChange,
+} from "../services/roles.service.js";
+import { assertManager, atomic } from "../services/transaction.js";
 import { validateSubcategory } from "./category.controller.js";
 import type { RequestHandler } from "express";
 import { prisma } from "../db.js";
@@ -55,12 +60,13 @@ export const create: RequestHandler = async (request, response) => {
   const { firstOccurrence, missions, ...data } = createExperienceSchema.parse(
     request.body,
   );
+  assertPricePermission(request.user!, data.price);
   await validateSubcategory(data.category, data.subcategoryId);
   const experience = await prisma.experience.create({
     data: {
       ...data,
       ownerId: request.user!.id,
-      visibility: "PUBLIC",
+      visibility: data.visibility ?? "PUBLIC",
       ...(firstOccurrence ? { occurrences: { create: firstOccurrence } } : {}),
       ...(missions?.length ? { missions: { create: missions } } : {}),
     },
@@ -76,11 +82,19 @@ export const update: RequestHandler = async (request, response) => {
   const data = experienceSchema
     .extend({ description: z.string().trim().max(500) })
     .parse(request.body);
+  assertPricePermission(request.user!, data.price);
   await validateSubcategory(data.category, data.subcategoryId);
-  // Filtrar por propietario también al actualizar evita modificar datos ajenos.
-  const experience = await prisma.$transaction(async (tx) => {
+  // El propietario y los administradores pueden editar; la autorización se comprueba en la transacción.
+  const experience = await atomic(async (tx) => {
+    const current = await tx.experience.findUniqueOrThrow({
+      where: { id, deletedAt: null },
+    });
+    assertManager(current.ownerId, request.user!);
+    const price = data.price === undefined ? current.price : data.price;
+    assertPricePermission(request.user!, price);
+    await assertPriceChange(tx, id, current.price, price);
     const item = await tx.experience.update({
-      where: { id, deletedAt: null, ownerId: request.user!.id },
+      where: { id, deletedAt: null },
       data,
     });
     await tx.room.updateMany({

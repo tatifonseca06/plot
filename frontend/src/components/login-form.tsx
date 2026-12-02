@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { api, errorMessage } from "@/lib/api";
+import { api, errorMessage, type User } from "@/lib/api";
 import { safeReturnTo } from "@/lib/return-to";
 import styles from "@/app/page.module.css";
 
@@ -25,14 +25,23 @@ export default function LoginForm({
     setPending(true);
     setMessage("");
     try {
-      await api("/auth/login", {
+      const user = await api<User>("/auth/login", {
         method: "POST",
         body: JSON.stringify({
           email: data.get("email"),
           password: data.get("password"),
         }),
       });
-      router.replace(safeReturnTo(returnTo));
+      const destination = returnTo
+        ? safeReturnTo(returnTo)
+        : user.role === "ADMIN"
+          ? "/admin"
+          : "/experiencias";
+      router.replace(
+        user.role !== "ADMIN" && !user.onboardingCompletedAt
+          ? `/bienvenida?next=${encodeURIComponent(destination)}`
+          : destination,
+      );
       router.refresh();
     } catch (error) {
       setMessage(errorMessage(error));

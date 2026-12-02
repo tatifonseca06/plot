@@ -10,6 +10,7 @@ export const userFields = {
   fullName: true,
   email: true,
   role: true,
+  onboardingCompletedAt: true,
 } as const;
 const lifetime = 7 * 24 * 60 * 60 * 1000;
 const cookieName = "plot_session";
@@ -61,6 +62,7 @@ declare global {
         fullName: string;
         email: string;
         role: "PARTICIPANT" | "ORGANIZER" | "ADMIN";
+        onboardingCompletedAt?: Date | null;
       };
     }
   }
@@ -109,10 +111,17 @@ export const requireAdmin: RequestHandler = (request, _response, next) => {
 };
 
 // Public plans are readable without signing in; private details need a valid member session.
-export const optionalAuth: RequestHandler = async (request, _response, next) => {
+export const optionalAuth: RequestHandler = async (
+  request,
+  _response,
+  next,
+) => {
   const token = readSessionCookie(request);
   if (token && /^[a-f0-9]{64}$/.test(token)) {
-    const session = await prisma.session.findUnique({ where: { id: hashToken(token) }, include: { user: { select: userFields } } });
+    const session = await prisma.session.findUnique({
+      where: { id: hashToken(token) },
+      include: { user: { select: userFields } },
+    });
     if (session && session.expiresAt > new Date()) request.user = session.user;
   }
   next();

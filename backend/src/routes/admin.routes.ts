@@ -1,3 +1,4 @@
+import { listUsers, changeRole } from "../controllers/profile.controller.js";
 import { prisma } from "../db.js";
 import {
   listReports,
@@ -48,3 +49,6 @@ adminRouter.get("/payments/review", async (_req, res) => {
   ]);
   res.json({ data: { checkouts, reservations } });
 });
+
+adminRouter.get("/users", listUsers);
+adminRouter.patch("/users/:id/role", changeRole);

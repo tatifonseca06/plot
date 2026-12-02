@@ -100,6 +100,7 @@ test("Páginas privadas: sesión real y permisos antes de renderizar", async (t)
     assert.ok(ready, logs);
     const participant = await prisma.user.create({
       data: {
+        onboardingCompletedAt: new Date(),
         fullName: "Page participant",
         email: `${randomUUID()}@plot.test`,
         passwordHash: "unused",
@@ -128,6 +129,9 @@ test("Páginas privadas: sesión real y permisos antes de renderizar", async (t)
       "/reservas",
       "/admin",
       "/moderacion",
+      "/admin/usuarios",
+      "/cuenta",
+      "/bienvenida",
     ];
     await t.test(
       "Sin sesión, todas las páginas privadas redirigen al login",
@@ -159,7 +163,7 @@ test("Páginas privadas: sesión real y permisos antes de renderizar", async (t)
       async () => {
         for (const path of ["/experiencias", "/salas", "/reservas"])
           assert.equal((await request(path, memberCookie)).status, 200);
-        for (const path of ["/admin", "/moderacion"]) {
+        for (const path of ["/admin", "/moderacion", "/admin/usuarios"]) {
           const r = await request(path, memberCookie);
           assert.equal(r.status, 307);
           assert.equal(r.headers.get("location"), "/experiencias");
@@ -169,8 +173,49 @@ test("Páginas privadas: sesión real y permisos antes de renderizar", async (t)
     await t.test(
       "Administrador conserva acceso a administración y moderación",
       async () => {
-        for (const path of ["/admin", "/moderacion"])
+        for (const path of ["/admin", "/moderacion", "/admin/usuarios"])
           assert.equal((await request(path, adminCookie)).status, 200);
+      },
+    );
+    await t.test(
+      "Bienvenida solo la primera vez y mantiene el destino de invitación",
+      async () => {
+        const newcomer = await prisma.user.create({
+          data: {
+            fullName: "Primera visita",
+            email: `${randomUUID()}@plot.test`,
+            passwordHash: "unused",
+          },
+        });
+        ids.push(newcomer.id);
+        const cookie = `plot_session=${await createSession(newcomer.id)}`;
+        const path = `/salas/${randomUUID()}`;
+        const initial = await request(path, cookie);
+        assert.equal(initial.status, 307);
+        assert.equal(
+          initial.headers.get("location"),
+          `/bienvenida?next=${encodeURIComponent(path)}`,
+        );
+        assert.equal(
+          (
+            await request(
+              `/bienvenida?next=${encodeURIComponent(path)}`,
+              cookie,
+            )
+          ).status,
+          200,
+        );
+        await prisma.user.update({
+          where: { id: newcomer.id },
+          data: { onboardingCompletedAt: new Date(), role: "ORGANIZER" },
+        });
+        const returning = await request(
+          `/bienvenida?next=${encodeURIComponent(path)}`,
+          cookie,
+        );
+        assert.equal(returning.status, 307);
+        assert.equal(returning.headers.get("location"), path);
+        assert.equal((await request("/cuenta", cookie)).status, 200);
       },
     );
     await t.test(

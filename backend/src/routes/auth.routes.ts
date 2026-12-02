@@ -1,3 +1,4 @@
+import { chooseProfile } from "../controllers/profile.controller.js";
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import * as controller from "../controllers/auth.controller.js";
@@ -20,3 +21,5 @@ authRouter.post("/register", limit, controller.register);
 authRouter.post("/login", limit, controller.login);
 authRouter.post("/logout", controller.logout);
 authRouter.get("/me", requireAuth, controller.me);
+
+authRouter.patch("/profile", requireAuth, chooseProfile);

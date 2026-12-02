@@ -32,9 +32,19 @@ const currentUser = cache(async (): Promise<User | null> => {
   return data;
 });
 
-export async function requirePageUser(returnTo: string, adminOnly = false) {
+export async function requirePageUser(
+  returnTo: string,
+  adminOnly = false,
+  allowOnboarding = false,
+) {
   const user = await currentUser();
   if (!user) redirect(`/?next=${encodeURIComponent(safeReturnTo(returnTo))}`);
+  if (
+    !allowOnboarding &&
+    user.role !== "ADMIN" &&
+    user.onboardingCompletedAt === null
+  )
+    redirect(`/bienvenida?next=${encodeURIComponent(safeReturnTo(returnTo))}`);
   if (adminOnly && user.role !== "ADMIN") redirect("/experiencias");
   return user;
 }

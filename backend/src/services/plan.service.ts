@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { occurrenceSchema } from "../validations.js";
+import { assertPricePermission } from "./roles.service.js";
+import { experienceSchema, occurrenceSchema } from "../validations.js";
 import { atomic, type Actor } from "./transaction.js";
 import { HttpError } from "../errors.js";
 
@@ -11,12 +12,28 @@ export const planSchema = z
     visibility: z.enum(["PRIVATE", "PUBLIC"]).default("PRIVATE"),
     schedule: z.enum(["FIXED", "TOGETHER"]),
     firstOccurrence: occurrenceSchema.optional(),
+    price: experienceSchema.shape.price,
+    category: experienceSchema.shape.category.default("Entre amigos"),
+    subcategoryId: experienceSchema.shape.subcategoryId.default(
+      "10000000-0000-4000-8000-000000000010",
+    ),
+    city: experienceSchema.shape.city,
+    itinerary: experienceSchema.shape.itinerary,
+    included: experienceSchema.shape.included,
+    requirements: experienceSchema.shape.requirements,
     coverTheme: z
       .enum(["LAVENDER", "SAGE", "PEACH", "NIGHT"])
       .default("LAVENDER"),
   })
   .strict()
   .superRefine((value, ctx) => {
+    if ((value.price ?? 0) > 0 && value.schedule !== "FIXED")
+      ctx.addIssue({
+        code: "custom",
+        path: ["schedule"],
+        message:
+          "Define fecha, lugar y cupos antes de publicar un plan de pago.",
+      });
     if (value.schedule === "FIXED" && !value.firstOccurrence)
       ctx.addIssue({
         code: "custom",
@@ -35,13 +52,22 @@ export async function createPlan(
   input: z.infer<typeof planSchema>,
   user: Actor,
 ) {
+  assertPricePermission(user, input.price);
   return atomic(async (tx) => {
+    await tx.subcategory.findFirstOrThrow({
+      where: { id: input.subcategoryId, categoryName: input.category },
+    });
     const plan = await tx.experience.create({
       data: {
         title: input.title,
         description: input.description,
-        category: "Entre amigos",
-        subcategoryId: "10000000-0000-4000-8000-000000000010",
+        category: input.category,
+        subcategoryId: input.subcategoryId,
+        price: input.price,
+        city: input.city,
+        itinerary: input.itinerary,
+        included: input.included,
+        requirements: input.requirements,
         ownerId: user.id,
         status: "PUBLISHED",
         visibility: input.visibility,

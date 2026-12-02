@@ -9,6 +9,9 @@ export function safeReturnTo(value?: string) {
       "/reservas",
       "/admin",
       "/moderacion",
+      "/cuenta",
+      "/admin/usuarios",
+      "/bienvenida",
     ].includes(value)
   )
     return value;

@@ -30,6 +30,7 @@ export const experienceSchema = z
     category: z.string().trim().min(1, "Selecciona una categoría.").max(40),
     subcategoryId: z.string().uuid("Selecciona una subcategoría."),
     description: z.string().trim().min(1, "Escribe una descripción.").max(500),
+    visibility: z.enum(["PRIVATE", "PUBLIC"]).optional(),
     city: z.string().trim().max(100).optional(),
     itinerary: z.string().trim().max(2000).optional(),
     included: z.string().trim().max(1000).optional(),

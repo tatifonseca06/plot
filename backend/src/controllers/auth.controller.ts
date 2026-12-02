@@ -52,6 +52,7 @@ export const login: RequestHandler = async (request, response) => {
       fullName: user.fullName,
       email: user.email,
       role: user.role,
+      onboardingCompletedAt: user.onboardingCompletedAt,
     },
   });
 };
