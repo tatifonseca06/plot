@@ -6,9 +6,15 @@ import { HttpError } from "../errors.js";
 import { config } from "../config.js";
 import Stripe from "stripe";
 
-const stripe = new Stripe(config.STRIPE_SECRET_KEY);
+function stripeClient() {
+  if (!config.STRIPE_SECRET_KEY) {
+    throw new HttpError(503, "PAYMENTS_UNAVAILABLE", "Los pagos todavía no están disponibles. Inténtalo más tarde.");
+  }
+  return new Stripe(config.STRIPE_SECRET_KEY);
+}
 
 export const createSession: RequestHandler = async (req, res) => {
+  const stripe = stripeClient();
   const { occurrenceId } = z.object({ occurrenceId: idSchema }).parse(req.body);
   const userId = req.user!.id;
 
@@ -62,6 +68,7 @@ export const createSession: RequestHandler = async (req, res) => {
 };
 
 export const verifySession: RequestHandler = async (req, res) => {
+  const stripe = stripeClient();
   const { sessionId } = z.object({ sessionId: z.string().min(1) }).parse(req.body);
   const userId = req.user!.id;
 

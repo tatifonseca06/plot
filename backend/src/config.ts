@@ -9,6 +9,6 @@ export const config = z
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
-    STRIPE_SECRET_KEY: z.string().min(1),
+    STRIPE_SECRET_KEY: z.string().min(1).optional(),
   })
   .parse(process.env);
