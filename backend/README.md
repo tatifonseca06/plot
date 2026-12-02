@@ -60,3 +60,5 @@ npm --prefix backend run email:retry
 También existe `POST /api/admin/notifications/retry`, protegido por sesión ADMIN y origen válido. No se ha contratado ni configurado un cron externo: si se necesitan reintentos periódicos sin actividad de usuarios, programar ese procesamiento en el entorno de despliegue. Consultar `status`, `attempts` y `lastError` en Prisma Studio; los errores almacenados no incluyen claves ni respuestas del proveedor.
 
 Documentación del proveedor: [Enviar correo](https://resend.com/docs/api-reference/emails/send-email) y [claves de idempotencia](https://resend.com/docs/dashboard/emails/idempotency-keys).
+
+Prisma CLI usa `DATABASE_URL_UNPOOLED` cuando está disponible (Neon/Vercel) para conservar la sesión y los bloqueos de migración. La API sigue usando `DATABASE_URL` con pooling. En local, Prisma usa `DATABASE_URL` como alternativa.
