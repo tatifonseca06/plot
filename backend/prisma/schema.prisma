@@ -21,6 +21,8 @@ model User {
   passwordHash String
   role Role @default(PARTICIPANT)
   createdAt DateTime @default(now())
+  reports EventReport[]
+  checkouts CheckoutAttempt[]
   sessions Session[]
   experiences Experience[]
   reservations Reservation[]
@@ -42,6 +44,8 @@ model Session {
 
 model Experience {
   id String @id @default(uuid()) @db.Uuid
+  deletedAt DateTime?
+  reports EventReport[]
   title String @db.VarChar(100)
   category String @db.VarChar(40)
   categoryRecord Category @relation(fields: [category], references: [name], onDelete: Restrict)
@@ -118,6 +122,7 @@ model Occurrence {
   location String @db.VarChar(200)
   capacity Int
   status OccurrenceStatus @default(SCHEDULED)
+  checkouts CheckoutAttempt[]
   reservations Reservation[]
   proposals Proposal[]
   @@index([experienceId, startsAt])
@@ -263,4 +268,38 @@ model EmailNotification {
   sentAt DateTime?
   @@index([status, nextAttemptAt])
   @@index([userId, createdAt])
+}
+
+model EventReport {
+  id String @id @default(uuid()) @db.Uuid
+  experienceId String @db.Uuid
+  experience Experience @relation(fields: [experienceId], references: [id], onDelete: Cascade)
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reason String @db.VarChar(40)
+  details String @db.VarChar(1000)
+  status String @default("OPEN") @db.VarChar(20)
+  resolution String? @db.VarChar(500)
+  resolvedAt DateTime?
+  createdAt DateTime @default(now())
+  @@unique([experienceId, userId])
+  @@index([status, createdAt])
+}
+
+model CheckoutAttempt {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  occurrenceId String @db.Uuid
+  occurrence Occurrence @relation(fields: [occurrenceId], references: [id], onDelete: Restrict)
+  amount Int
+  title String
+  sessionId String? @unique
+  paymentIntentId String?
+  reservationId String? @db.Uuid
+  status String @default("PENDING") @db.VarChar(30)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([occurrenceId, status, expiresAt])
+  @@index([userId, occurrenceId])
 }

@@ -13,7 +13,7 @@ import {
 
 export const management: RequestHandler = async (req, res) => {
   const item = await prisma.experience.findUniqueOrThrow({
-    where: { id: idSchema.parse(req.params.id) },
+    where: { id: idSchema.parse(req.params.id), deletedAt: null },
     include: {
       missions: true,
       group: { select: { id: true } },
@@ -48,8 +48,20 @@ export const management: RequestHandler = async (req, res) => {
 export const submit: RequestHandler = async (req, res) => {
   const id = idSchema.parse(req.params.id);
   const item = await atomic(async (tx) => {
-    const item = await tx.experience.findUniqueOrThrow({ where: { id } });
+    const item = await tx.experience.findUniqueOrThrow({
+      where: { id, deletedAt: null },
+    });
     assertManager(item.ownerId, req.user!);
+    if (
+      item.status === "ARCHIVED" &&
+      item.moderationNote &&
+      req.user!.role !== "ADMIN"
+    )
+      throw new HttpError(
+        403,
+        "MODERATED",
+        "Un administrador debe revisar la retirada antes de volver a publicar.",
+      );
     if (!["DRAFT", "PENDING", "REJECTED", "ARCHIVED"].includes(item.status))
       throw new HttpError(409, "INVALID_STATE", "El plan ya está activo.");
     if (!item.subcategoryId)
@@ -81,7 +93,9 @@ export const moderate: RequestHandler = async (req, res) => {
       "Escribe el motivo de la decisión.",
     );
   const item = await atomic(async (tx) => {
-    const current = await tx.experience.findUniqueOrThrow({ where: { id } });
+    const current = await tx.experience.findUniqueOrThrow({
+      where: { id, deletedAt: null },
+    });
     if (
       (data.status === "PUBLISHED" || data.status === "REJECTED") &&
       !["PENDING", "PUBLISHED"].includes(current.status)
@@ -106,7 +120,7 @@ export const createOccurrence: RequestHandler = async (req, res) => {
   const data = occurrenceSchema.parse(req.body);
   const item = await atomic(async (tx) => {
     const experience = await tx.experience.findUniqueOrThrow({
-      where: { id: experienceId },
+      where: { id: experienceId, deletedAt: null },
       include: { group: true },
     });
     assertManager(experience.ownerId, req.user!);
@@ -196,7 +210,7 @@ export const createMission: RequestHandler = async (req, res) => {
   const data = missionSchema.parse(req.body);
   const item = await atomic(async (tx) => {
     const e = await tx.experience.findUniqueOrThrow({
-      where: { id: experienceId },
+      where: { id: experienceId, deletedAt: null },
     });
     assertManager(e.ownerId, req.user!);
     if (e.status === "ARCHIVED")

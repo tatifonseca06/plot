@@ -35,7 +35,19 @@ export const experienceSchema = z
     included: z.string().trim().max(1000).optional(),
     requirements: z.string().trim().max(1000).optional(),
     coverTheme: z.enum(["LAVENDER", "SAGE", "PEACH", "NIGHT"]).optional(),
-    price: z.coerce.number().min(0).max(99999).optional().nullable().transform((v: number | null | undefined) => (!v ? null : v)),
+    price: z.coerce
+      .number()
+      .min(0)
+      .max(99999)
+      .optional()
+      .nullable()
+      .refine(
+        (v) => v == null || v === 0 || v >= 0.5,
+        "El precio mínimo de pago es $0.50; usa 0 para un evento gratuito.",
+      )
+      .transform((v: number | null | undefined) =>
+        v === undefined ? undefined : v || null,
+      ),
   })
   .strict();
 export const idSchema = z.string().uuid("Identificador no válido.");

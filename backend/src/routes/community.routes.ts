@@ -1,3 +1,4 @@
+import { createReport } from "../controllers/report.controller.js";
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { requireAuth, requireAdmin, optionalAuth } from "../middleware/auth.js";
@@ -11,21 +12,29 @@ export const communityRouter = Router();
 communityRouter.get("/catalog", catalog.list);
 communityRouter.get("/catalog/:id", optionalAuth, catalog.detail);
 communityRouter.use(requireAuth);
+communityRouter.post(
+  "/experiences/:id/reports",
+  rateLimit({
+    windowMs: 3600000,
+    limit: 15,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+  }),
+  createReport,
+);
 communityRouter.post("/plans", async (req, res) => {
   res
     .status(201)
     .json({ data: await createPlan(planSchema.parse(req.body), req.user!) });
 });
 communityRouter.post("/rooms/:id/options", async (req, res) => {
-  res
-    .status(201)
-    .json({
-      data: await addOption(
-        idSchema.parse(req.params.id),
-        occurrenceSchema.parse(req.body),
-        req.user!,
-      ),
-    });
+  res.status(201).json({
+    data: await addOption(
+      idSchema.parse(req.params.id),
+      occurrenceSchema.parse(req.body),
+      req.user!,
+    ),
+  });
 });
 communityRouter.get("/manage/:id", planning.management);
 communityRouter.post("/manage/:id/submit", planning.submit);

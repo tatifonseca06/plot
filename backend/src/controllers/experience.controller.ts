@@ -14,6 +14,7 @@ export const list: RequestHandler = async (request, response) => {
   const ownerId = request.user!.id;
   const items = await prisma.experience.findMany({
     where: {
+      deletedAt: null,
       OR: [{ ownerId }, { group: { members: { some: { userId: ownerId } } } }],
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -43,7 +44,7 @@ export const list: RequestHandler = async (request, response) => {
 export const get: RequestHandler = async (request, response) => {
   const id = idSchema.parse(request.params.id);
   const experience = await prisma.experience.findFirst({
-    where: { id, ownerId: request.user!.id },
+    where: { id, deletedAt: null, ownerId: request.user!.id },
   });
   if (!experience)
     throw new HttpError(404, "NOT_FOUND", "Experiencia no encontrada.");
@@ -79,7 +80,7 @@ export const update: RequestHandler = async (request, response) => {
   // Filtrar por propietario también al actualizar evita modificar datos ajenos.
   const experience = await prisma.$transaction(async (tx) => {
     const item = await tx.experience.update({
-      where: { id, ownerId: request.user!.id },
+      where: { id, deletedAt: null, ownerId: request.user!.id },
       data,
     });
     await tx.room.updateMany({
@@ -93,6 +94,8 @@ export const update: RequestHandler = async (request, response) => {
 
 export const remove: RequestHandler = async (request, response) => {
   const id = idSchema.parse(request.params.id);
-  await prisma.experience.delete({ where: { id, ownerId: request.user!.id } });
+  await prisma.experience.delete({
+    where: { id, deletedAt: null, ownerId: request.user!.id },
+  });
   response.status(204).end();
 };

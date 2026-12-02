@@ -621,3 +621,49 @@ details[open] > .proposalToggle > svg {
     width: 100%;
   }
 }
+
+.reportArea {
+  margin: 16px 0;
+}
+.page .reportButton {
+  gap: 8px;
+  background: #fff;
+  color: #62596f;
+  border: 1px solid #ded8e6;
+  font-size: 13px;
+  min-height: 40px;
+  padding: 8px 12px;
+}
+.page .reportButton:hover {
+  background: #f3eff9;
+  color: #493968;
+  border-color: #b8a8d2;
+}
+.page .reportButton:focus-visible {
+  outline: 3px solid #b9a8f7;
+  outline-offset: 3px;
+}
+.reportDialog {
+  margin: auto;
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  border: 1px solid #ded8e6;
+  border-radius: 20px;
+  padding: 28px;
+  color: #292433;
+  background: white;
+  box-shadow: 0 24px 80px #29243333;
+}
+.reportDialog::backdrop {
+  background: #29243380;
+}
+.reportDialog h2 {
+  margin: 0 0 12px;
+  font-size: 24px;
+}
+.reportDialog > p {
+  color: #756c82;
+  line-height: 1.6;
+  margin-bottom: 20px;
+}

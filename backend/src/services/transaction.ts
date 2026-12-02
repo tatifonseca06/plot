@@ -6,7 +6,7 @@ import { HttpError } from "../errors.js";
 export async function atomic<T>(
   work: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 6; attempt++) {
     try {
       return await prisma.$transaction(work, {
         isolationLevel: "Serializable",
@@ -24,6 +24,9 @@ export async function atomic<T>(
         !["40001", "40P01"].includes(conflict.cause?.originalCode ?? "")
       )
         throw error;
+      await new Promise((resolve) =>
+        setTimeout(resolve, 20 * 2 ** attempt + Math.random() * 20),
+      );
     }
   }
   throw new HttpError(

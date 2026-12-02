@@ -21,12 +21,18 @@ export default function Reservations({ sessionId }: { sessionId?: string }) {
   useEffect(() => {
     if (!sessionId || verified.current) return;
     verified.current = true;
-    api<{ reservationId: string }>("/checkout/verify", {
+    api<{ reservationId: string | null; status: string }>("/checkout/verify", {
       method: "POST",
       body: JSON.stringify({ sessionId }),
     })
-      .then(() => {
-        setPaymentNotice("¡Pago completado! Tu reserva está confirmada.");
+      .then((payment) => {
+        setPaymentNotice(
+          payment.status === "COMPLETED"
+            ? "¡Pago completado! Tu reserva está confirmada."
+            : payment.status === "CANCELLED"
+              ? "Este pago corresponde a una reserva que ya fue cancelada."
+              : "Tu pago fue recibido, pero no se pudo confirmar el cupo. El administrador debe revisar el reembolso. Conserva la referencia de Stripe.",
+        );
         result.refresh();
       })
       .catch((e) => setPaymentNotice(errorMessage(e)));
@@ -48,9 +54,7 @@ export default function Reservations({ sessionId }: { sessionId?: string }) {
         <p
           role="status"
           className={
-            paymentNotice.startsWith("¡")
-              ? styles.success
-              : styles.error
+            paymentNotice.startsWith("¡") ? styles.success : styles.error
           }
         >
           {paymentNotice}
@@ -75,11 +79,21 @@ export default function Reservations({ sessionId }: { sessionId?: string }) {
             {r.occurrence.location}
           </p>
           <p className={styles.meta}>Referencia: {r.id}</p>
+          {r.status === "CANCELLED" && r.stripeSessionId && (
+            <p className={styles.meta}>
+              Reserva pagada cancelada. Consulta al administrador sobre el
+              reembolso.
+            </p>
+          )}
           {r.status === "CONFIRMED" &&
             r.occurrence.status === "SCHEDULED" &&
             new Date(r.occurrence.startsAt) > new Date() && (
               <ActionButton
-                confirm="¿Cancelar esta reserva y liberar tu cupo?"
+                confirm={
+                  r.stripeSessionId
+                    ? "¿Cancelar tu reserva pagada? Se libera tu cupo. El reembolso debe revisarlo el administrador y no es automático."
+                    : "¿Cancelar esta reserva y liberar tu cupo?"
+                }
                 onAction={async () => {
                   await send(`/reservations/${r.id}`, undefined, "DELETE");
                   result.refresh();

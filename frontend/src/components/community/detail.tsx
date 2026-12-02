@@ -1,4 +1,5 @@
 "use client";
+import ReportEvent from "./report-event";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, ApiError, errorMessage, type User } from "@/lib/api";
@@ -75,6 +76,7 @@ export default function Detail({ id }: { id: string }) {
                 </>
               )}
               <p className={styles.meta}>Organiza {e.owner?.fullName}</p>
+              {user && <ReportEvent id={id} />}
               <h3>Misiones de la experiencia</h3>
               {e.missions.length ? (
                 e.missions.map((m) => (
@@ -112,7 +114,9 @@ export default function Detail({ id }: { id: string }) {
                 <h2>Únete al plan</h2>
                 <p>
                   {e.group.closed
-                    ? "Entra al grupo y pulsa Me apunto para confirmar tu cupo."
+                    ? e.price && e.price > 0
+                      ? `Entra al grupo y paga $${e.price.toFixed(2)} para confirmar tu cupo.`
+                      : "Entra al grupo y pulsa Me apunto para confirmar tu cupo."
                     : "Entra al grupo para proponer y votar fecha y lugar."}
                 </p>
                 <Link className={styles.link} href={`/unirse/${e.group.code}`}>

@@ -54,7 +54,10 @@ function ManageContent({ id }: { id: string }) {
   const editable = actor.id === e.ownerId;
   const editableMissions = e.status !== "ARCHIVED";
   const nextDate = upcoming[0];
-  const canSubmit = ["DRAFT", "REJECTED", "ARCHIVED"].includes(e.status);
+  const moderated =
+    e.status === "ARCHIVED" && !!e.moderationNote && actor.role !== "ADMIN";
+  const canSubmit =
+    !moderated && ["DRAFT", "REJECTED", "ARCHIVED"].includes(e.status);
   const selectedDates = e.occurrences.filter(
     (o) => !dateFilter || o.id === dateFilter,
   );
@@ -316,9 +319,11 @@ function ManageContent({ id }: { id: string }) {
                   </ActionButton>
                 ) : (
                   <p className={s.notice}>
-                    {e.status === "PENDING"
-                      ? "Tu plan está listo para activarse."
-                      : "Tu experiencia está publicada. Ya puedes compartirla y recibir reservas."}
+                    {moderated
+                      ? "Este evento fue retirado por moderación. Un administrador debe revisarlo antes de volver a publicarlo."
+                      : e.status === "PENDING"
+                        ? "Tu plan está listo para activarse."
+                        : "Tu experiencia está publicada. Ya puedes compartirla y recibir reservas."}
                   </p>
                 )}
               </div>
@@ -342,14 +347,18 @@ function ManageContent({ id }: { id: string }) {
             <details className={s.panel}>
               <summary>Opciones de la experiencia</summary>
               <p className={s.muted}>
-                Solo se puede eliminar si no tiene reservas ni propuestas en
-                salas. Las fechas con participantes se cancelan desde Fechas y
-                cupos.
+                {actor.role === "ADMIN"
+                  ? "Puedes eliminar el evento aunque tenga fechas o participantes. Se cancelan sus próximas fechas y reservas; el historial se conserva. Revisa los pagos cancelados en Moderación."
+                  : "Solo puedes eliminar si no tiene reservas ni propuestas en salas. Si tiene participantes, cancela sus fechas o solicita la retirada a un administrador."}
               </p>
               <div style={{ marginTop: 16 }}>
                 <ActionButton
                   className={s.danger}
-                  confirm={`¿Eliminar «${e.title}»? Esta acción no se puede deshacer.`}
+                  confirm={
+                    actor.role === "ADMIN"
+                      ? `¿Eliminar «${e.title}» y cancelar sus próximas reservas? Los reembolsos no son automáticos.`
+                      : `¿Eliminar «${e.title}»? Esta acción no se puede deshacer.`
+                  }
                   onAction={async () => {
                     await send(
                       actor.role === "ADMIN"

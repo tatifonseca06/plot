@@ -202,7 +202,11 @@ export default function AdminView() {
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <Link href="/admin" className={styles.logo} aria-label="Plot, administración">
+        <Link
+          href="/admin"
+          className={styles.logo}
+          aria-label="Plot, administración"
+        >
           <span className={styles.logoIcon} aria-hidden="true">
             <svg viewBox="0 0 48 48" fill="currentColor">
               <path d="m25 7 3.5 10.5L39 21l-10.5 3.5L25 35l-3.5-10.5L11 21l10.5-3.5L25 7Zm-14 23 1.7 5.3L18 37l-5.3 1.7L11 44l-1.7-5.3L4 37l5.3-1.7L11 30Zm27-3 1.5 4.5L44 33l-4.5 1.5L38 39l-1.5-4.5L32 33l4.5-1.5L38 27Z" />
@@ -210,7 +214,19 @@ export default function AdminView() {
           </span>
           plot
         </Link>
-        <nav><Link href="/catalogo">Explorar</Link>{" · "}<Link href="/salas">Salas</Link>{" · "}<Link href="/reservas">Reservas</Link>{user.role === "ADMIN" && <> · <Link href="/moderacion">Moderación</Link></>}</nav>
+        <nav>
+          <Link href="/catalogo">Explorar</Link>
+          {" · "}
+          <Link href="/salas">Salas</Link>
+          {" · "}
+          <Link href="/reservas">Reservas</Link>
+          {user.role === "ADMIN" && (
+            <>
+              {" "}
+              · <Link href="/moderacion">Moderación</Link>
+            </>
+          )}
+        </nav>
         <button className={styles.exit} onClick={logout} disabled={pending}>
           <Icon name="exit" />
           <span>Cerrar sesión</span>
@@ -288,7 +304,27 @@ export default function AdminView() {
                   !error &&
                   experiences.map((experience) => (
                     <tr key={experience.id}>
-                      <th scope="row">{experience.title}<br /><small>{({ DRAFT: "Borrador", PENDING: "En revisión", PUBLISHED: "Publicada", REJECTED: "Rechazada", ARCHIVED: "Retirada" } as Record<string, string>)[experience.status]}</small><br /><Link href={`/gestionar/${experience.id}`}>Fechas, misiones y publicación →</Link></th>
+                      <th scope="row">
+                        {experience.title}
+                        <br />
+                        <small>
+                          {
+                            (
+                              {
+                                DRAFT: "Borrador",
+                                PENDING: "En revisión",
+                                PUBLISHED: "Publicada",
+                                REJECTED: "Rechazada",
+                                ARCHIVED: "Retirada",
+                              } as Record<string, string>
+                            )[experience.status]
+                          }
+                        </small>
+                        <br />
+                        <Link href={`/gestionar/${experience.id}`}>
+                          Fechas, misiones y publicación →
+                        </Link>
+                      </th>
                       <td>
                         <span
                           className={`${styles.category} ${styles[`category${categories.indexOf(experience.category)}`]}`}
@@ -336,7 +372,9 @@ export default function AdminView() {
           )}
           <p className={styles.count}>
             {total}{" "}
-            {total === 1 ? "experiencia registrada" : "experiencias registradas"}
+            {total === 1
+              ? "experiencia registrada"
+              : "experiencias registradas"}
           </p>
         </div>
       </main>
@@ -402,7 +440,9 @@ export default function AdminView() {
             rows={4}
             onInput={(event) =>
               event.currentTarget.setCustomValidity(
-                event.currentTarget.value.trim() ? "" : "Escribe una descripción.",
+                event.currentTarget.value.trim()
+                  ? ""
+                  : "Escribe una descripción.",
               )
             }
           />
@@ -439,7 +479,9 @@ export default function AdminView() {
       >
         <h2 id="delete-title">¿Eliminar experiencia?</h2>
         <p>
-          Se eliminará «{deleting?.title}». Esta acción no se puede deshacer.
+          Se retirará «{deleting?.title}» y se cancelarán sus próximas fechas y
+          reservas. El historial se conserva. Los reembolsos de pagos se revisan
+          por separado en Moderación.
         </p>
         {dialogError && (
           <p className={styles.error} role="alert">

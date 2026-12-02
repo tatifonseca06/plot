@@ -12,6 +12,7 @@ export const list: RequestHandler = async (req, res) => {
     })
     .parse(req.query);
   const where = {
+    deletedAt: null,
     status: "PUBLISHED" as const,
     visibility: "PUBLIC" as const,
     ...(category ? { category } : {}),
@@ -42,6 +43,7 @@ export const detail: RequestHandler = async (req, res) => {
   const experience = await prisma.experience.findFirstOrThrow({
     where: {
       id: idSchema.parse(req.params.id),
+      deletedAt: null,
       status: "PUBLISHED",
       OR: [
         { visibility: "PUBLIC" },

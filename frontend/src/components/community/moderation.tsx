@@ -1,4 +1,5 @@
 "use client";
+import ReportsPanel from "./reports-panel";
 import Link from "next/link";
 import {
   Shell,
@@ -21,6 +22,7 @@ export default function Moderation() {
         autor.
       </p>
       <Feedback {...experiences} />
+      <ReportsPanel onChange={experiences.refresh} />
       <h2>Publicaciones</h2>
       {experiences.data?.items
         .filter((e) => ["PENDING", "PUBLISHED"].includes(e.status))
@@ -32,7 +34,9 @@ export default function Moderation() {
             <p className={styles.meta}>
               {e.category} · {e.owner?.fullName}
             </p>
-            <Link href={`/gestionar/${e.id}`}>Revisar fechas y misiones</Link>
+            <Link className={styles.link} href={`/gestionar/${e.id}`}>
+              Revisar fechas y misiones
+            </Link>
             <ActionForm
               label="Guardar decisión"
               onSave={async (data) => {

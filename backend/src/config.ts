@@ -10,9 +10,18 @@ export const config = z
       .enum(["development", "test", "production"])
       .default("development"),
     SMTP_HOST: z.string().default("smtp.gmail.com"),
-    SMTP_PORT: z.coerce.number().refine((v) => v === 465 || v === 587).default(465),
-    SMTP_USER: z.preprocess((v) => v === "" ? undefined : v, z.string().email().optional()),
-    SMTP_PASS: z.preprocess((v) => typeof v === "string" ? v.replace(/\s/g, "") || undefined : v, z.string().optional()),
+    SMTP_PORT: z.coerce
+      .number()
+      .refine((v) => v === 465 || v === 587)
+      .default(465),
+    SMTP_USER: z.preprocess(
+      (v) => (v === "" ? undefined : v),
+      z.string().email().optional(),
+    ),
+    SMTP_PASS: z.preprocess(
+      (v) => (typeof v === "string" ? v.replace(/\s/g, "") || undefined : v),
+      z.string().optional(),
+    ),
     RESEND_API_KEY: z.string().min(1).optional(),
     EMAIL_FROM: z.string().email().optional(),
     EMAIL_TIME_ZONE: z
@@ -26,6 +35,7 @@ export const config = z
           return false;
         }
       }, "Zona horaria de correo no válida."),
+    STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
     STRIPE_SECRET_KEY: z.string().min(1).optional(),
   })
   .parse(process.env);

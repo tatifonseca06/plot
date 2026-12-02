@@ -9,7 +9,10 @@ export const list: RequestHandler = async (req, res) =>
   res.json({
     data: {
       items: await prisma.room.findMany({
-        where: { members: { some: { userId: req.user!.id } } },
+        where: {
+          OR: [{ experienceId: null }, { experience: { deletedAt: null } }],
+          members: { some: { userId: req.user!.id } },
+        },
         orderBy: { createdAt: "desc" },
       }),
     },
@@ -17,7 +20,11 @@ export const list: RequestHandler = async (req, res) =>
 export const get: RequestHandler = async (req, res) => {
   const id = idSchema.parse(req.params.id);
   const room = await prisma.room.findFirstOrThrow({
-    where: { id, members: { some: { userId: req.user!.id } } },
+    where: {
+      id,
+      OR: [{ experienceId: null }, { experience: { deletedAt: null } }],
+      members: { some: { userId: req.user!.id } },
+    },
     include: rooms.roomInclude,
   });
   const myVote = await prisma.vote.findUnique({

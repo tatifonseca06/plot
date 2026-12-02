@@ -1,3 +1,4 @@
+import { webhook } from "./controllers/checkout.controller.js";
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -26,6 +27,12 @@ app.use((_request, response, next) => {
   response.setHeader("Cache-Control", "no-store");
   next();
 });
+// Stripe authenticates with its signature, not a browser Origin or session.
+app.post(
+  "/api/checkout/webhook",
+  express.raw({ type: "application/json", limit: "100kb" }),
+  webhook,
+);
 app.use((request, _response, next) => {
   if (
     !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
@@ -61,18 +68,16 @@ const handleError: express.ErrorRequestHandler = (
   _next,
 ) => {
   if (error instanceof ZodError) {
-    response
-      .status(400)
-      .json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: error.issues[0]?.message ?? "Revisa los datos.",
-          fields: error.issues.map((issue) => ({
-            field: issue.path.join("."),
-            message: issue.message,
-          })),
-        },
-      });
+    response.status(400).json({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: error.issues[0]?.message ?? "Revisa los datos.",
+        fields: error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      },
+    });
     return;
   }
   if (error instanceof HttpError) {
@@ -82,53 +87,52 @@ const handleError: express.ErrorRequestHandler = (
     return;
   }
   if (error.code === "P2002") {
+    response.status(409).json({
+      error: {
+        code: "DUPLICATE",
+        message:
+          "Ese registro ya existe. Si estás creando una cuenta, revisa el correo.",
+      },
+    });
+    return;
+  }
+  if (error.code === "P2003") {
     response
       .status(409)
       .json({
         error: {
-          code: "DUPLICATE",
-          message: "Ese registro ya existe. Si estás creando una cuenta, revisa el correo.",
+          code: "IN_USE",
+          message:
+            "No se puede eliminar: tiene reservas o propuestas asociadas. Retira la publicación o cancela sus fechas.",
         },
       });
-    return;
-  }
-  if (error.code === "P2003") {
-    response.status(409).json({ error: { code: "IN_USE", message: "No se puede eliminar: tiene reservas o propuestas asociadas. Retira la publicación o cancela sus fechas." } });
     return;
   }
   if (error.code === "P2025") {
-    response
-      .status(404)
-      .json({
-        error: { code: "NOT_FOUND", message: "Registro no encontrado." },
-      });
+    response.status(404).json({
+      error: { code: "NOT_FOUND", message: "Registro no encontrado." },
+    });
     return;
   }
   if (error.type === "entity.parse.failed") {
-    response
-      .status(400)
-      .json({
-        error: { code: "INVALID_JSON", message: "El JSON no es válido." },
-      });
+    response.status(400).json({
+      error: { code: "INVALID_JSON", message: "El JSON no es válido." },
+    });
     return;
   }
   if (error.type === "entity.too.large") {
-    response
-      .status(413)
-      .json({
-        error: {
-          code: "PAYLOAD_TOO_LARGE",
-          message: "La solicitud es demasiado grande.",
-        },
-      });
+    response.status(413).json({
+      error: {
+        code: "PAYLOAD_TOO_LARGE",
+        message: "La solicitud es demasiado grande.",
+      },
+    });
     return;
   }
   console.error(error);
-  response
-    .status(500)
-    .json({
-      error: { code: "INTERNAL_ERROR", message: "Ocurrió un error interno." },
-    });
+  response.status(500).json({
+    error: { code: "INTERNAL_ERROR", message: "Ocurrió un error interno." },
+  });
 };
 
 app.use(handleError);

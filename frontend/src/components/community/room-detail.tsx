@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import type { User } from "@/lib/api";
+import { api, type User } from "@/lib/api";
+import ReportEvent from "./report-event";
 import {
   Shell,
   Feedback,
@@ -82,6 +83,8 @@ export default function RoomDetail({ id }: { id: string }) {
   const available =
     selected?.occurrence.status === "SCHEDULED" &&
     new Date(selected.occurrence.startsAt) > new Date();
+  const price =
+    selected?.occurrence.experience.price ?? r?.experience?.price ?? 0;
   const owner = r?.ownerId === me.data?.id;
   const highestVotes = Math.max(
     0,
@@ -123,13 +126,28 @@ export default function RoomDetail({ id }: { id: string }) {
               </h2>
               <p>
                 {r.closed
-                  ? "Entrar al grupo no confirma asistencia. Cada persona ocupa un cupo al pulsar Me apunto."
+                  ? price > 0
+                    ? `El cupo se confirma después de pagar $${price.toFixed(2)} en Stripe.`
+                    : "Entrar al grupo no confirma asistencia. Cada persona ocupa un cupo al pulsar Me apunto."
                   : "Pueden proponer fecha y lugar, votar y elegir una opción. Después confirman quién va."}
               </p>
             </div>
             {r.closed && available && !mine && (
               <ActionButton
                 onAction={async () => {
+                  if (price > 0) {
+                    const { url } = await api<{ url: string }>(
+                      "/checkout/session",
+                      {
+                        method: "POST",
+                        body: JSON.stringify({
+                          occurrenceId: selected!.occurrence.id,
+                        }),
+                      },
+                    );
+                    window.location.assign(url);
+                    return;
+                  }
                   await send(
                     `/occurrences/${selected!.occurrence.id}/reservations`,
                   );
@@ -137,7 +155,9 @@ export default function RoomDetail({ id }: { id: string }) {
                   result.refresh();
                 }}
               >
-                Me apunto
+                {price > 0
+                  ? `Pagar $${price.toFixed(2)} y apuntarme`
+                  : "Me apunto"}
               </ActionButton>
             )}
           </div>
@@ -146,6 +166,7 @@ export default function RoomDetail({ id }: { id: string }) {
               {notice}
             </p>
           )}
+          {r.experience && <ReportEvent id={r.experience.id} />}
           <div className={styles.columns}>
             <div>
               <section className={styles.card}>

@@ -13,6 +13,7 @@ export const roomInclude = {
       visibility: true,
       status: true,
       coverTheme: true,
+      price: true,
     },
   },
   members: { select: { userId: true, user: { select: { fullName: true } } } },
@@ -20,7 +21,9 @@ export const roomInclude = {
     include: {
       occurrence: {
         include: {
-          experience: { select: { id: true, title: true, status: true } },
+          experience: {
+            select: { id: true, title: true, status: true, price: true },
+          },
           reservations: {
             where: { status: "CONFIRMED" },
             select: { userId: true, user: { select: { fullName: true } } },
@@ -39,7 +42,11 @@ export async function memberRoom(
   open = false,
 ) {
   const room = await tx.room.findFirstOrThrow({
-    where: { id, members: { some: { userId } } },
+    where: {
+      id,
+      OR: [{ experienceId: null }, { experience: { deletedAt: null } }],
+      members: { some: { userId } },
+    },
   });
   if (open && room.closed)
     throw new HttpError(
@@ -94,6 +101,8 @@ export async function joinRoom(code: string, userId: string) {
         selectedProposal: { include: { occurrence: true } },
       },
     });
+    if (room.experience?.deletedAt)
+      throw new HttpError(404, "NOT_FOUND", "Este evento fue eliminado.");
     const existing = await tx.roomMember.findUnique({
       where: { roomId_userId: { roomId: room.id, userId } },
     });

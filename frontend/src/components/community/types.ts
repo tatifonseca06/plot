@@ -69,6 +69,7 @@ export type Reservation = {
   id: string;
   status: string;
   attended: boolean;
+  stripeSessionId?: string | null;
   user?: { fullName: string };
   occurrence: Occurrence;
   review: Review | null;
@@ -82,6 +83,7 @@ export type Room = {
     status: string;
     visibility: "PRIVATE" | "PUBLIC";
     coverTheme: string;
+    price?: number | null;
   } | null;
   id: string;
   name: string;
