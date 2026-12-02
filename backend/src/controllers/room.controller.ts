@@ -2,6 +2,7 @@ import type { RequestHandler } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { idSchema } from "../validations.js";
+import { flushUserEmails } from "../services/email.service.js";
 import * as rooms from "../services/room.service.js";
 
 export const list: RequestHandler = async (req, res) =>
@@ -47,7 +48,9 @@ export const join: RequestHandler = async (req, res) => {
     })
     .strict()
     .parse(req.body);
-  res.json({ data: await rooms.joinRoom(code, req.user!.id) });
+  const room = await rooms.joinRoom(code, req.user!.id);
+  await flushUserEmails(req.user!.id);
+  res.json({ data: room });
 };
 export const propose: RequestHandler = async (req, res) => {
   const { occurrenceId } = z

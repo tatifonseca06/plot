@@ -1,3 +1,8 @@
+import { atomic } from "../services/transaction.js";
+import {
+  queueConfirmationEmail,
+  flushUserEmails,
+} from "../services/email.service.js";
 import type { RequestHandler } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
@@ -8,7 +13,11 @@ import Stripe from "stripe";
 
 function stripeClient() {
   if (!config.STRIPE_SECRET_KEY) {
-    throw new HttpError(503, "PAYMENTS_UNAVAILABLE", "Los pagos todavía no están disponibles. Inténtalo más tarde.");
+    throw new HttpError(
+      503,
+      "PAYMENTS_UNAVAILABLE",
+      "Los pagos todavía no están disponibles. Inténtalo más tarde.",
+    );
   }
   return new Stripe(config.STRIPE_SECRET_KEY);
 }
@@ -24,10 +33,18 @@ export const createSession: RequestHandler = async (req, res) => {
   });
 
   if (!occurrence.experience.price || occurrence.experience.price <= 0) {
-    throw new HttpError(400, "FREE_EXPERIENCE", "Esta experiencia es gratuita.");
+    throw new HttpError(
+      400,
+      "FREE_EXPERIENCE",
+      "Esta experiencia es gratuita.",
+    );
   }
   if (occurrence.status !== "SCHEDULED" || occurrence.startsAt <= new Date()) {
-    throw new HttpError(409, "OCCURRENCE_UNAVAILABLE", "Esta fecha no está disponible.");
+    throw new HttpError(
+      409,
+      "OCCURRENCE_UNAVAILABLE",
+      "Esta fecha no está disponible.",
+    );
   }
 
   const reserved = await prisma.reservation.count({
@@ -41,7 +58,11 @@ export const createSession: RequestHandler = async (req, res) => {
     where: { userId_occurrenceId: { userId, occurrenceId } },
   });
   if (existing) {
-    throw new HttpError(409, "ALREADY_RESERVED", "Ya tienes una reserva para esta fecha.");
+    throw new HttpError(
+      409,
+      "ALREADY_RESERVED",
+      "Ya tienes una reserva para esta fecha.",
+    );
   }
 
   const session = await stripe.checkout.sessions.create({
@@ -69,7 +90,9 @@ export const createSession: RequestHandler = async (req, res) => {
 
 export const verifySession: RequestHandler = async (req, res) => {
   const stripe = stripeClient();
-  const { sessionId } = z.object({ sessionId: z.string().min(1) }).parse(req.body);
+  const { sessionId } = z
+    .object({ sessionId: z.string().min(1) })
+    .parse(req.body);
   const userId = req.user!.id;
 
   const session = await stripe.checkout.sessions.retrieve(sessionId);
@@ -83,17 +106,17 @@ export const verifySession: RequestHandler = async (req, res) => {
     throw new HttpError(400, "INVALID_SESSION", "Sesión de pago inválida.");
   }
 
-  const existing = await prisma.reservation.findUnique({
-    where: { userId_occurrenceId: { userId, occurrenceId } },
+  const reservation = await atomic(async (tx) => {
+    const existing = await tx.reservation.findUnique({
+      where: { userId_occurrenceId: { userId, occurrenceId } },
+    });
+    if (existing) return existing;
+    const created = await tx.reservation.create({
+      data: { userId, occurrenceId, stripeSessionId: sessionId },
+    });
+    await queueConfirmationEmail(tx, created.id);
+    return created;
   });
-  if (existing) {
-    res.json({ data: { reservationId: existing.id } });
-    return;
-  }
-
-  const reservation = await prisma.reservation.create({
-    data: { userId, occurrenceId, stripeSessionId: sessionId },
-  });
-
+  await flushUserEmails(userId);
   res.json({ data: { reservationId: reservation.id } });
 };

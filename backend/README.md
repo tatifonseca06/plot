@@ -27,3 +27,36 @@ Los módulos finales incorporan catálogo, fechas, reservas, salas, votaciones, 
 - `POST /api/plans`: crea inmediatamente un plan activo y su grupo; privado por defecto, sin aprobación.
 - `POST /api/rooms/:id/options`: permite a miembros proponer fecha y lugar dentro de su plan.
 - Los planes privados no aparecen en el catálogo y su detalle requiere pertenecer al grupo.
+
+
+## Correos de eventos
+
+- Al unirse al grupo de un plan se prepara `PLAN_JOINED`: inscripción al grupo, sin cupo reservado. Las salas antiguas sin experiencia asociada no generan este correo.
+- Al confirmar «Me apunto», o al verificar un pago de Stripe que crea la reserva, se prepara `RSVP_CONFIRMED`: cupo confirmado. No significa que el organizador ya haya registrado la asistencia efectiva.
+- El destinatario se obtiene de la cuenta autenticada, no del cuerpo de la petición. Las plantillas HTML y texto incluyen nombre del evento, lugar, inicio/fin, zona horaria y enlace al plan. Si no hay fecha elegida, el primer mensaje indica que se decide en grupo.
+
+Configurar en `backend/.env` y en Vercel (producción):
+
+```dotenv
+RESEND_API_KEY=re_clave_del_proveedor
+EMAIL_FROM=notificaciones@tu-dominio-verificado.com
+EMAIL_TIME_ZONE=America/Guayaquil
+```
+
+El ejemplo no es una clave ni un remitente operativo. Resend requiere verificar el dominio para enviar a destinatarios arbitrarios; su dirección de pruebas solo permite envíos restringidos. Nunca guardar credenciales reales en Git. Tras cambiar variables en Vercel, volver a desplegar.
+
+La tabla `EmailNotification` guarda el mensaje junto a la inscripción/reserva en la misma transacción. Un fallo de correo no revierte la inscripción. Sin configuración, los mensajes quedan `PENDING`; no se simula un envío exitoso. `SENT` significa aceptado por Resend, no garantiza entrega a la bandeja de entrada.
+
+Cada inscripción y cada nueva confirmación tienen una clave única. Repetir la petición o un doble clic no genera otro mensaje. Si se cancela y vuelve a confirmar, se genera una confirmación nueva. Antes de enviar se omiten confirmaciones canceladas, antiguas o de encuentros que ya comenzaron. No se generan correos retroactivos para todas las reservas existentes.
+
+Se intenta enviar antes de responder a la acción, con un timeout de seis segundos por correo y un máximo de cinco por lote. Los reintentos conservan el mismo contenido, remitente y clave de idempotencia de Resend. Tras cinco intentos fallidos, o 23 horas desde el primer intento incierto, el mensaje queda `FAILED` para revisión y no se reenvía automáticamente, evitando superar la ventana de idempotencia de 24 horas del proveedor.
+
+Las siguientes acciones del usuario vuelven a procesar sus correos pendientes cuando vence la espera. Para procesar un lote global manualmente:
+
+```sh
+npm --prefix backend run email:retry
+```
+
+También existe `POST /api/admin/notifications/retry`, protegido por sesión ADMIN y origen válido. No se ha contratado ni configurado un cron externo: si se necesitan reintentos periódicos sin actividad de usuarios, programar ese procesamiento en el entorno de despliegue. Consultar `status`, `attempts` y `lastError` en Prisma Studio; los errores almacenados no incluyen claves ni respuestas del proveedor.
+
+Documentación del proveedor: [Enviar correo](https://resend.com/docs/api-reference/emails/send-email) y [claves de idempotencia](https://resend.com/docs/dashboard/emails/idempotency-keys).

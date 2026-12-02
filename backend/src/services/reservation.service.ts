@@ -1,4 +1,5 @@
 import { atomic, assertManager, type Actor } from "./transaction.js";
+import { queueJoinedEmail, queueConfirmationEmail } from "./email.service.js";
 import { HttpError } from "../errors.js";
 
 export async function reserve(occurrenceId: string, user: Actor) {
@@ -54,17 +55,25 @@ export async function reserve(occurrenceId: string, user: Actor) {
     });
     if (occupied >= occurrence.capacity)
       throw new HttpError(409, "FULL", "Ya no quedan cupos para esta fecha.");
-    if (plan.group)
+    if (plan.group) {
       await tx.roomMember.upsert({
         where: { roomId_userId: { roomId: plan.group.id, userId: user.id } },
         create: { roomId: plan.group.id, userId: user.id },
         update: {},
       });
-    return tx.reservation.upsert({
+      await queueJoinedEmail(tx, plan.group.id, user.id);
+    }
+    const reservation = await tx.reservation.upsert({
       where: { userId_occurrenceId: { userId: user.id, occurrenceId } },
       create: { userId: user.id, occurrenceId },
-      update: { status: "CONFIRMED", attended: false },
+      update: {
+        status: "CONFIRMED",
+        attended: false,
+        confirmationVersion: { increment: 1 },
+      },
     });
+    await queueConfirmationEmail(tx, reservation.id);
+    return reservation;
   });
 }
 

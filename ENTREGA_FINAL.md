@@ -22,7 +22,7 @@
 - Editar no desactiva el plan y conserva sus relaciones. Cambiar el título actualiza también el nombre del grupo.
 - La administración puede moderar contenido publicado; no hay aprobación previa para crear planes.
 - Las salas anteriores se conservan como grupos independientes. El nuevo recorrido utiliza siempre el grupo asociado al plan.
-- No hay pagos, correos automáticos, mapas ni chat. Los votos se actualizan bajo demanda. Los puntos de misiones no son canjeables.
+- Hay Checkout de Stripe en modo de pruebas e integración de correos transaccionales pendiente de configurar Resend. No hay mapas ni chat. Los votos se actualizan bajo demanda. Los puntos de misiones no son canjeables.
 
 ## Entorno local
 
@@ -90,3 +90,7 @@ La migración `20261118020000_friends_plans` conserva la visibilidad pública de
 
 - `POST /api/plans`: crea plan, grupo e invitación atómicamente. `schedule` es `FIXED` (requiere `firstOccurrence`) o `TOGETHER`. `visibility` es `PRIVATE` por defecto o `PUBLIC`.
 - `POST /api/rooms/:id/options`: un miembro agrega una opción de fecha, lugar y cupos al plan.
+
+## Correos de inscripción y confirmación
+
+La integración usa Resend, mensajes HTML/texto y una bandeja persistente en PostgreSQL. Envía un correo al unirse al grupo y otro al confirmar el cupo; si falta la configuración, quedan pendientes. La activación y los reintentos están descritos en [backend/README.md](backend/README.md#correos-de-eventos). Se verificaron 49 pruebas de backend con transporte simulado; no se ha comprobado entrega a una cuenta real.

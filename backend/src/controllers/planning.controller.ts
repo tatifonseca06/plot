@@ -1,3 +1,4 @@
+import { flushUserEmails } from "../services/email.service.js";
 import type { RequestHandler } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
@@ -143,10 +144,11 @@ export const updateOccurrence: RequestHandler = async (req, res) => {
     ),
   });
 };
-export const book: RequestHandler = async (req, res) =>
-  res
-    .status(201)
-    .json({ data: await reserve(idSchema.parse(req.params.id), req.user!) });
+export const book: RequestHandler = async (req, res) => {
+  const reservation = await reserve(idSchema.parse(req.params.id), req.user!);
+  await flushUserEmails(req.user!.id);
+  res.status(201).json({ data: reservation });
+};
 export const cancel: RequestHandler = async (req, res) =>
   res.json({
     data: await cancelReservation(idSchema.parse(req.params.id), req.user!),

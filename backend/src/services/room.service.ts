@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "../generated/prisma/client.js";
 import { atomic } from "./transaction.js";
+import { queueJoinedEmail } from "./email.service.js";
 import { HttpError } from "../errors.js";
 
 export const roomInclude = {
@@ -121,6 +122,7 @@ export async function joinRoom(code: string, userId: string) {
         "El grupo alcanzó su límite de integrantes.",
       );
     await tx.roomMember.create({ data: { roomId: room.id, userId } });
+    await queueJoinedEmail(tx, room.id, userId);
     return room;
   });
 }

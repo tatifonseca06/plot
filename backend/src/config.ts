@@ -9,6 +9,19 @@ export const config = z
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
+    RESEND_API_KEY: z.string().min(1).optional(),
+    EMAIL_FROM: z.string().email().optional(),
+    EMAIL_TIME_ZONE: z
+      .string()
+      .default("America/Guayaquil")
+      .refine((value) => {
+        try {
+          new Intl.DateTimeFormat("es", { timeZone: value });
+          return true;
+        } catch {
+          return false;
+        }
+      }, "Zona horaria de correo no válida."),
     STRIPE_SECRET_KEY: z.string().min(1).optional(),
   })
   .parse(process.env);

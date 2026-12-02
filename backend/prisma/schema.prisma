@@ -28,6 +28,7 @@ model User {
   memberships RoomMember[]
   proposals Proposal[]
   votes Vote[]
+  emailNotifications EmailNotification[]
 }
 
 model Session {
@@ -63,6 +64,7 @@ model Experience {
   moderationNote String? @db.VarChar(500)
   occurrences Occurrence[]
   missions Mission[]
+  emailNotifications EmailNotification[]
   @@index([ownerId, createdAt])
 }
 
@@ -130,6 +132,8 @@ model Reservation {
   status ReservationStatus @default(CONFIRMED)
   attended Boolean @default(false)
   stripeSessionId String? @db.VarChar(200)
+  confirmationVersion Int @default(1)
+  emailNotifications EmailNotification[]
   createdAt DateTime @default(now())
   review Review?
   completions MissionCompletion[]
@@ -216,4 +220,47 @@ model Vote {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   proposal Proposal @relation(fields: [proposalId, roomId], references: [id, roomId], onDelete: Cascade)
   @@id([roomId, userId])
+}
+
+
+enum EmailKind {
+  PLAN_JOINED
+  RSVP_CONFIRMED
+}
+
+enum EmailStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+model EmailNotification {
+  id String @id @default(uuid()) @db.Uuid
+  dedupeKey String @unique @db.VarChar(200)
+  kind EmailKind
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  experienceId String @db.Uuid
+  experience Experience @relation(fields: [experienceId], references: [id], onDelete: Cascade)
+  reservationId String? @db.Uuid
+  reservation Reservation? @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  recipient String @db.VarChar(254)
+  sender String? @db.VarChar(320)
+  subject String @db.VarChar(200)
+  html String
+  text String
+  status EmailStatus @default(PENDING)
+  attempts Int @default(0)
+  firstAttemptAt DateTime?
+  nextAttemptAt DateTime @default(now())
+  leaseUntil DateTime?
+  leaseToken String? @db.Uuid
+  providerId String? @db.VarChar(200)
+  lastError String? @db.VarChar(100)
+  createdAt DateTime @default(now())
+  sentAt DateTime?
+  @@index([status, nextAttemptAt])
+  @@index([userId, createdAt])
 }
